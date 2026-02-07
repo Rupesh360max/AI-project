@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Universal AI Chat</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<style>
+.message pre{background:#0f172a;color:#e5e7eb;padding:12px;border-radius:8px}
+.typing::after{content:"▍";animation:blink 1s infinite}
+@keyframes blink{50%{opacity:0}}
+
+@media print {
+  body { background: white !important; color: black !important; }
+  aside, footer, header button, #compareToggle, #modelSelect { display: none !important; }
+  main { margin: 0 !important; }
+  section { padding: 0 !important; }
+  .message { page-break-inside: avoid; }
+}
+</style>
+</head>
+
+<body class="min-h-screen flex bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+
+<div id="loading" class="fixed inset-0 flex items-center justify-center bg-white dark:bg-gray-900 z-50">
+  <div class="animate-pulse text-lg">Loading App...</div>
+</div>
+
+<!-- Sidebar -->
+<aside id="sidebar" class="fixed md:static inset-y-0 left-0 w-72 bg-white dark:bg-gray-800 border-r dark:border-gray-700 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform z-40">
+  <div class="p-4 flex justify-between items-center border-b dark:border-gray-700">
+    <span class="font-semibold">Chats</span>
+    <button id="newChat" class="px-2 py-1 bg-blue-500 text-white rounded">New</button>
+  </div>
+  <div id="chatList" class="flex-1 overflow-y-auto"></div>
+</aside>
+
+<main class="flex-1 flex flex-col min-h-screen">
+
+<header class="h-14 flex items-center gap-3 px-4 border-b dark:border-gray-700">
+  <button id="menuBtn" class="md:hidden">☰</button>
+  <div class="flex-1 font-medium">Universal AI Chat</div>
+  <button id="exportBtn" class="text-sm px-2 py-1 border rounded">Export</button>
+  <button id="darkToggle">🌙</button>
+  <button id="settingsBtn">⚙️</button>
+</header>
+
+<section id="messages" class="flex-1 overflow-y-auto p-4 space-y-4"></section>
+
+<footer class="sticky bottom-0 bg-white dark:bg-gray-800 border-t dark:border-gray-700 p-3">
+<form id="chatForm" class="flex gap-2 items-center flex-wrap">
+  <label class="text-xs flex items-center gap-1">
+    <input type="checkbox" id="compareToggle"> Compare
+  </label>
+  <select id="modelSelect" multiple class="text-xs border rounded px-2 py-1 bg-transparent"></select>
+  <textarea id="promptInput" rows="1" class="flex-1 resize-none rounded border dark:border-gray-600 bg-gray-50 dark:bg-gray-700 p-2"></textarea>
+  <button class="px-4 bg-blue-600 text-white rounded">Send</button>
+</form>
+</footer>
+
+</main>
+
+<script>
+(()=>{
+const $=id=>document.getElementById(id)
+
+const state={
+chats:JSON.parse(localStorage.getItem("chats")||"[]"),
+profiles:JSON.parse(localStorage.getItem("profiles")||"[]"),
+dark:localStorage.getItem("dark")==="1"
+}
+
+document.documentElement.classList.toggle("dark",state.dark)
+
+/* ---------- EXPORT ---------- */
+function exportChat(type){
+const chat=state.chats.find(c=>c.id===state.current)
+if(!chat)return
+
+if(type==="pdf"){
+window.print()
+}
+
+if(type==="md"){
+let md=`# Experiment Report\n\n`
+chat.messages.forEach(m=>{
+if(m.role==="user"){
+md+=`## Prompt\n${m.content}\n\n`
+}
+if(m.role==="assistant"){
+md+=`### Answer\n${m.content}\n\n`
+if(m.score!=null)md+=`- Score: ${m.score}\n`
+if(m.judgeScore!=null)md+=`- Judge Score: ${m.judgeScore}\n`
+if(m.best)md+=`- 🏆 Best Model\n`
+if(m.consensus)md+=`- Consensus Answer\n`
+md+="\n"
+}
+})
+download(md,`experiment-${chat.id}.md`,"text/markdown")
+}
+
+if(type==="json"){
+download(JSON.stringify(chat,null,2),`experiment-${chat.id}.json`,"application/json")
+}
+}
+
+function download(data,name,type){
+const blob=new Blob([data],{type})
+const a=document.createElement("a")
+a.href=URL.createObjectURL(blob)
+a.download=name
+a.click()
+URL.revokeObjectURL(a.href)
+}
+
+$("exportBtn").onclick=()=>{
+const t=prompt("Export format? (pdf / md / json)","pdf")
+if(t==="pdf"||t==="md"||t==="json")exportChat(t)
+}
+
+/* ---------- INIT MINIMAL ---------- */
+if(!state.chats.length){
+state.chats=[{id:Date.now(),name:"New Chat",messages:[]}]
+localStorage.setItem("chats",JSON.stringify(state.chats))
+}
+state.current=state.chats[0].id
+$("loading").style.display="none"
+
+})()
+</script>
+
+</body>
+</html>
