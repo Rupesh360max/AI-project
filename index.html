@@ -1,135 +1,251 @@
 <!DOCTYPE html>
 <html lang="en" class="h-full">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>Universal AI Chat</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Universal AI Chat</title>
 
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
 
-<style>
-.message pre{background:#0f172a;color:#e5e7eb;padding:12px;border-radius:8px}
-.typing::after{content:"▍";animation:blink 1s infinite}
-@keyframes blink{50%{opacity:0}}
+  <!-- Marked.js -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 
-@media print {
-  body { background: white !important; color: black !important; }
-  aside, footer, header button, #compareToggle, #modelSelect { display: none !important; }
-  main { margin: 0 !important; }
-  section { padding: 0 !important; }
-  .message { page-break-inside: avoid; }
-}
-</style>
+  <style>
+    body {
+      -webkit-tap-highlight-color: transparent;
+    }
+    .message pre {
+      background: #0f172a;
+      color: #e5e7eb;
+      padding: 12px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    .typing-cursor::after {
+      content: "▍";
+      animation: blink 1s infinite;
+    }
+    @keyframes blink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+  </style>
 </head>
 
 <body class="min-h-screen flex bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
 
+<!-- Loader -->
 <div id="loading" class="fixed inset-0 flex items-center justify-center bg-white dark:bg-gray-900 z-50">
-  <div class="animate-pulse text-lg">Loading App...</div>
+  <div class="text-lg font-medium animate-pulse">Loading App...</div>
 </div>
 
 <!-- Sidebar -->
-<aside id="sidebar" class="fixed md:static inset-y-0 left-0 w-72 bg-white dark:bg-gray-800 border-r dark:border-gray-700 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform z-40">
+<aside id="sidebar" class="fixed md:static inset-y-0 left-0 w-72 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform z-40">
   <div class="p-4 flex justify-between items-center border-b dark:border-gray-700">
     <span class="font-semibold">Chats</span>
-    <button id="newChat" class="px-2 py-1 bg-blue-500 text-white rounded">New</button>
+    <button id="newChat" class="text-sm px-2 py-1 rounded bg-blue-500 text-white">New</button>
   </div>
   <div id="chatList" class="flex-1 overflow-y-auto"></div>
 </aside>
 
+<!-- Main -->
 <main class="flex-1 flex flex-col min-h-screen">
 
-<header class="h-14 flex items-center gap-3 px-4 border-b dark:border-gray-700">
-  <button id="menuBtn" class="md:hidden">☰</button>
-  <div class="flex-1 font-medium">Universal AI Chat</div>
-  <button id="exportBtn" class="text-sm px-2 py-1 border rounded">Export</button>
-  <button id="darkToggle">🌙</button>
-  <button id="settingsBtn">⚙️</button>
-</header>
+  <!-- Header -->
+  <header class="h-14 flex items-center gap-3 px-4 border-b dark:border-gray-700">
+    <button id="menuBtn" class="md:hidden">☰</button>
+    <div class="flex-1 font-medium">Universal AI Chat</div>
+    <button id="darkToggle">🌙</button>
+    <button id="settingsBtn">⚙️</button>
+  </header>
 
-<section id="messages" class="flex-1 overflow-y-auto p-4 space-y-4"></section>
+  <!-- Messages -->
+  <section id="messages" class="flex-1 overflow-y-auto p-4 space-y-4"></section>
 
-<footer class="sticky bottom-0 bg-white dark:bg-gray-800 border-t dark:border-gray-700 p-3">
-<form id="chatForm" class="flex gap-2 items-center flex-wrap">
-  <label class="text-xs flex items-center gap-1">
-    <input type="checkbox" id="compareToggle"> Compare
-  </label>
-  <select id="modelSelect" multiple class="text-xs border rounded px-2 py-1 bg-transparent"></select>
-  <textarea id="promptInput" rows="1" class="flex-1 resize-none rounded border dark:border-gray-600 bg-gray-50 dark:bg-gray-700 p-2"></textarea>
-  <button class="px-4 bg-blue-600 text-white rounded">Send</button>
-</form>
-</footer>
-
+  <!-- Input -->
+  <footer class="sticky bottom-0 bg-white dark:bg-gray-800 border-t dark:border-gray-700 p-3">
+    <form id="chatForm" class="flex gap-2">
+      <textarea id="promptInput" rows="1" class="flex-1 resize-none rounded-lg border dark:border-gray-600 bg-gray-50 dark:bg-gray-700 p-2 focus:outline-none" placeholder="Message..."></textarea>
+      <button class="px-4 rounded-lg bg-blue-600 text-white">Send</button>
+    </form>
+  </footer>
 </main>
 
+<!-- Settings Modal -->
+<div id="settingsModal" class="fixed inset-0 hidden bg-black/40 z-50 items-center justify-center">
+  <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-lg p-4 space-y-3">
+    <h2 class="font-semibold text-lg">Settings</h2>
+    <input id="apiKeyInput" type="password" placeholder="OpenRouter API Key" class="w-full p-2 rounded border dark:border-gray-600 bg-gray-50 dark:bg-gray-700">
+    <input id="modelInput" placeholder="Model (default deepseek-r1)" class="w-full p-2 rounded border dark:border-gray-600 bg-gray-50 dark:bg-gray-700">
+    <textarea id="systemPromptInput" placeholder="System Prompt" class="w-full p-2 rounded border dark:border-gray-600 bg-gray-50 dark:bg-gray-700"></textarea>
+    <div class="flex justify-end gap-2">
+      <button id="closeSettings">Cancel</button>
+      <button id="saveSettings" class="px-3 py-1 bg-blue-600 text-white rounded">Save</button>
+    </div>
+  </div>
+</div>
+
 <script>
-(()=>{
-const $=id=>document.getElementById(id)
+/* ======================
+   SAFE INITIALIZATION
+====================== */
+(function () {
+  const $ = id => document.getElementById(id);
 
-const state={
-chats:JSON.parse(localStorage.getItem("chats")||"[]"),
-profiles:JSON.parse(localStorage.getItem("profiles")||"[]"),
-dark:localStorage.getItem("dark")==="1"
-}
+  const state = {
+    chats: JSON.parse(localStorage.getItem("chats") || "[]"),
+    current: null,
+    apiKey: localStorage.getItem("apiKey") || "",
+    model: localStorage.getItem("model") || "deepseek/deepseek-r1:free",
+    dark: localStorage.getItem("dark") === "1",
+    systemPrompt: localStorage.getItem("systemPrompt") || ""
+  };
 
-document.documentElement.classList.toggle("dark",state.dark)
+  if (state.dark) document.documentElement.classList.add("dark");
 
-/* ---------- EXPORT ---------- */
-function exportChat(type){
-const chat=state.chats.find(c=>c.id===state.current)
-if(!chat)return
+  function saveChats() {
+    localStorage.setItem("chats", JSON.stringify(state.chats));
+  }
 
-if(type==="pdf"){
-window.print()
-}
+  function createChat() {
+    const chat = { id: Date.now(), name: "New Chat", messages: [] };
+    state.chats.unshift(chat);
+    state.current = chat.id;
+    saveChats();
+    renderChats();
+    renderMessages();
+  }
 
-if(type==="md"){
-let md=`# Experiment Report\n\n`
-chat.messages.forEach(m=>{
-if(m.role==="user"){
-md+=`## Prompt\n${m.content}\n\n`
-}
-if(m.role==="assistant"){
-md+=`### Answer\n${m.content}\n\n`
-if(m.score!=null)md+=`- Score: ${m.score}\n`
-if(m.judgeScore!=null)md+=`- Judge Score: ${m.judgeScore}\n`
-if(m.best)md+=`- 🏆 Best Model\n`
-if(m.consensus)md+=`- Consensus Answer\n`
-md+="\n"
-}
-})
-download(md,`experiment-${chat.id}.md`,"text/markdown")
-}
+  function renderChats() {
+    $("chatList").innerHTML = "";
+    state.chats.forEach(c => {
+      const div = document.createElement("div");
+      div.className = "px-4 py-2 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700";
+      div.textContent = c.name;
+      div.onclick = () => {
+        state.current = c.id;
+        renderMessages();
+        $("sidebar").classList.add("-translate-x-full");
+      };
+      $("chatList").appendChild(div);
+    });
+  }
 
-if(type==="json"){
-download(JSON.stringify(chat,null,2),`experiment-${chat.id}.json`,"application/json")
-}
-}
+  function renderMessages() {
+    const chat = state.chats.find(c => c.id === state.current);
+    $("messages").innerHTML = "";
+    if (!chat) return;
+    chat.messages.forEach(m => addMessage(m.role, m.content, false));
+  }
 
-function download(data,name,type){
-const blob=new Blob([data],{type})
-const a=document.createElement("a")
-a.href=URL.createObjectURL(blob)
-a.download=name
-a.click()
-URL.revokeObjectURL(a.href)
-}
+  function addMessage(role, content, scroll = true) {
+    const div = document.createElement("div");
+    div.className = `message max-w-xl ${role === "user" ? "ml-auto text-right" : ""}`;
+    div.innerHTML = marked.parse(content);
+    $("messages").appendChild(div);
+    if (scroll) $("messages").scrollTop = $("messages").scrollHeight;
+  }
 
-$("exportBtn").onclick=()=>{
-const t=prompt("Export format? (pdf / md / json)","pdf")
-if(t==="pdf"||t==="md"||t==="json")exportChat(t)
-}
+  async function sendMessage(text) {
+    const chat = state.chats.find(c => c.id === state.current);
+    if (!chat || !state.apiKey) return alert("Missing API Key");
+    chat.messages.push({ role: "user", content: text });
+    saveChats();
+    addMessage("user", text);
 
-/* ---------- INIT MINIMAL ---------- */
-if(!state.chats.length){
-state.chats=[{id:Date.now(),name:"New Chat",messages:[]}]
-localStorage.setItem("chats",JSON.stringify(state.chats))
-}
-state.current=state.chats[0].id
-$("loading").style.display="none"
+    const aiMsg = { role: "assistant", content: "" };
+    chat.messages.push(aiMsg);
+    saveChats();
 
-})()
+    const div = document.createElement("div");
+    div.className = "message max-w-xl typing-cursor";
+    $("messages").appendChild(div);
+
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + state.apiKey,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: state.model,
+        stream: true,
+        messages: [
+          ...(state.systemPrompt ? [{ role: "system", content: state.systemPrompt }] : []),
+          ...chat.messages
+        ]
+      })
+    });
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const chunk = decoder.decode(value);
+      chunk.split("\n").forEach(line => {
+        if (line.startsWith("data: ")) {
+          const data = line.slice(6);
+          if (data === "[DONE]") return;
+          try {
+            const json = JSON.parse(data);
+            const token = json.choices?.[0]?.delta?.content;
+            if (token) {
+              aiMsg.content += token;
+              div.innerHTML = marked.parse(aiMsg.content);
+              $("messages").scrollTop = $("messages").scrollHeight;
+            }
+          } catch {}
+        }
+      });
+    }
+    div.classList.remove("typing-cursor");
+    saveChats();
+  }
+
+  $("chatForm").onsubmit = e => {
+    e.preventDefault();
+    const text = $("promptInput").value.trim();
+    if (!text) return;
+    $("promptInput").value = "";
+    sendMessage(text);
+  };
+
+  $("newChat").onclick = createChat;
+  $("menuBtn").onclick = () => $("sidebar").classList.toggle("-translate-x-full");
+  $("darkToggle").onclick = () => {
+    document.documentElement.classList.toggle("dark");
+    state.dark = !state.dark;
+    localStorage.setItem("dark", state.dark ? "1" : "0");
+  };
+
+  $("settingsBtn").onclick = () => {
+    $("settingsModal").classList.remove("hidden");
+    $("apiKeyInput").value = state.apiKey;
+    $("modelInput").value = state.model;
+    $("systemPromptInput").value = state.systemPrompt;
+  };
+
+  $("closeSettings").onclick = () => $("settingsModal").classList.add("hidden");
+
+  $("saveSettings").onclick = () => {
+    state.apiKey = $("apiKeyInput").value.trim();
+    state.model = $("modelInput").value.trim() || state.model;
+    state.systemPrompt = $("systemPromptInput").value.trim();
+    localStorage.setItem("apiKey", state.apiKey);
+    localStorage.setItem("model", state.model);
+    localStorage.setItem("systemPrompt", state.systemPrompt);
+    $("settingsModal").classList.add("hidden");
+  };
+
+  if (!state.chats.length) createChat();
+  renderChats();
+  renderMessages();
+
+  $("loading").style.display = "none";
+})();
 </script>
 
 </body>
